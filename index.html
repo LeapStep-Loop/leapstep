@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LeapStep — Learning to Reduce Recurrent Computation in Looped Transformers</title>
+  <meta name="description" content="LeapStep learns from a frozen model’s own trajectories to steer recurrent updates. On Huginn it reduces decoding depth by 33.9% at similar accuracy.">
+  <meta property="og:title" content="LeapStep · Learning to Reduce Recurrent Computation in Looped Transformers">
+  <meta property="og:image" content="https://leapstep-loop.github.io/leapstep/assets/poster.jpg">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#fbfcff">
+  <link rel="icon" href="assets/mark.svg">
+  <link rel="preload" href="assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="assets/trajectory.js" defer></script>
+  <script src="page.js" defer></script>
+</head>
+<body id="top">
+<header class="wrap">
+  <a class="brand" href="#top"><img alt="" width="39" height="39" src="assets/mark.svg">LeapStep</a>
+  <nav aria-label="Project">
+    <a href="#method">Method</a><a href="#results">Results</a><a href="#video">Video</a>
+    <a class="github" href="https://github.com/LeapStep-Loop/leapstep">GitHub <span aria-hidden="true">↗</span></a>
+  </nav>
+</header>
+<main>
+  <section class="hero wrap" aria-labelledby="title">
+    <div class="intro">
+      <h1 id="title">LeapStep<span class="subtitle">Learning to Reduce Recurrent Computation in Looped Transformers</span></h1>
+      <p class="byline">Xuanqi Zhang <span>·</span> Yushu Li <span>·</span> Xiaoxiao Li</p>
+      <p class="affil">University of British Columbia <span>/</span> Vector Institute</p>
+      <div class="actions">
+        <a class="primary" href="#video" id="watch"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1v14L15 8z" fill="currentColor"/></svg> Watch video <span>1:42</span></a>
+        <a class="plain" href="#results">View results <span aria-hidden="true">↓</span></a>
+      </div>
+    </div>
+    <figure class="art">
+      <canvas width="1400" height="1060" id="surface" role="img" aria-label="Schematic. Many small native updates trace a curved path. LeapStep takes fewer, redirected steps."></canvas>
+      <figcaption><span class="key">Native</span><span class="key orange">LeapStep</span><span class="schematic">Schematic</span><button id="replay" aria-label="Replay trajectory animation" title="Replay trajectory">↻</button></figcaption>
+    </figure>
+  </section>
+  <div class="wrap highlights">
+    <div><strong>33.9%</strong><span>fewer layers per token</span></div>
+    <div><strong>56.01%</strong><span>accuracy vs. 55.83% native</span></div>
+    <div><strong>1.51×</strong><span>speedup at batch 1</span></div>
+    <div><strong>1.95×</strong><span>speedup at batch 16</span></div>
+  </div>
+  <p class="note wrap">Huginn-0125 with LeapStep and an updated warm start. Depth and accuracy cover 5,078 math problems. End-to-end timing uses shared A100 GPUs.</p>
+
+  <section class="wrap section" id="method">
+    <div class="kicker">01 &nbsp; / &nbsp; Method</div>
+    <h2>Where will the next pass go?</h2>
+    <p class="lead">A looped Transformer applies the same block repeatedly to refine a token’s hidden state. Each pass leaves a clue about the work ahead. Across eight models, a linear map of the first update explains <b>23–83%</b> of the variation in the next update.</p>
+    <div class="demo">
+      <div class="sketch">
+        <canvas id="arrows" width="1200" height="760" role="img" aria-label="The blue residual points along one line. A learned orange correction turns toward the target."></canvas>
+        <div class="keys"><span class="key">Residual</span><span class="key orange">Correction</span><span class="schematic">Schematic</span></div>
+      </div>
+      <div class="steps" role="group" aria-label="Explore a corrected pass">
+        <button aria-pressed="false" data-step="0"><b>Measure the update</b>
+        <span>The residual rₖ is the block output minus its input. A scalar can only move along this line.</span></button>
+        <button aria-pressed="true" data-step="1"><b>Change direction</b>
+        <span>On Huginn, 90% of the remaining squared displacement after pass two lies perpendicular to the residual. A matrix can turn the step.</span></button>
+        <button aria-pressed="false" data-step="2"><b>Measure again</b>
+        <span>The next pass takes the corrected state as input. The exit test still uses the plain residual. At a fixed point, the correction vanishes.</span></button>
+      </div>
+    </div>
+    <div class="equation">
+      <div class="formula" aria-label="h k equals f k plus C k times r k">h<sub>k</sub> = f<sub>k</sub> + <em>C<sub>k</sub></em><i>r<sub>k</sub></i></div>
+      <p>LeapStep learns one matrix per early pass using closed-form ridge regression on the frozen model’s own trajectories. On Huginn, two refinement rounds incorporate corrected trajectories, each with its own pass-32 target. Decoding applies the maps on passes 2–14. Calibration needs no answer labels or backpropagation.</p>
+    </div>
+  </section>
+  <section class="feedback">
+    <div class="wrap section">
+      <div class="kicker">02 &nbsp; / &nbsp; Feedback</div>
+      <h2>Closer in one step. Faster over many?</h2>
+      <p class="lead">Two linear maps bring the hidden state closer to its target. When we reuse them with the same warm start and exit rule, the state map adds <b>7.08</b> layers per token. The residual map saves <b>8.12</b>.</p>
+      <div class="switcher" role="group" aria-label="Choose a feedback measure">
+        <button aria-pressed="false" data-measure="0">One correction</button><button aria-pressed="true" data-measure="1">Repeated use</button>
+      </div>
+      <div aria-live="polite" class="chart">
+        <div id="measure">Layers per token ↓</div>
+        <div class="bar"><span>Warm start only</span><div><i style="width:80.18%"></i></div><strong>40.09</strong></div>
+        <div class="bar"><span>State map</span><div><i style="width:94.34%"></i></div><strong>47.17</strong></div>
+        <div class="bar"><span>Residual map</span><div><i style="width:63.94%"></i></div><strong>31.97</strong></div>
+      </div>
+      <p class="note" id="measureNote">Huginn · 400 GSM8K development problems · Rank-256 maps applied on passes 2–14 without refinement.</p>
+    </div>
+  </section>
+  <section class="wrap section" id="results">
+    <div class="kicker">03 &nbsp; / &nbsp; Results</div>
+    <h2>From 47.49 to 31.37 layers per token.</h2>
+    <p class="lead">Across four math benchmarks, Huginn with full-rank LeapStep and an updated warm start reaches <b>56.01%</b> pooled accuracy. At roughly 32 layers per token, that’s 2.84 points above TAPS and 1.65 above Broyden in paired comparisons.</p>
+    <div class="controls">
+      <div class="switcher" role="group" aria-label="Select decoding thresholds">
+        <button data-panel="1" aria-pressed="true">Matched depth</button><button data-panel="0" aria-pressed="false">Standard baselines</button>
+      </div>
+      <label>Accuracy <select id="benchmark"><option>All tasks</option><option>GSM8K</option><option>SVAMP</option><option>MultiArith</option><option>ASDiv</option></select></label>
+    </div>
+    <div class="scroll" tabindex="0" role="region" aria-label="Huginn results table">
+      <table>
+        <thead><tr><th scope="col">Method</th><th scope="col">Layers/token ↓</th><th scope="col">Batch 1 ↑</th><th scope="col">Batch 16 ↑</th><th scope="col" id="metric">Accuracy ↑</th></tr></thead>
+        <tbody id="scores"></tbody>
+      </table>
+    </div>
+    <p class="note" id="tableNote"></p>
+    <details><summary>Evaluation and timing</summary>
+      <p>We pool correct answers over 5,078 problems from GSM8K, SVAMP, MultiArith and ASDiv. The accuracy selector changes only the last column. Speedups compare end-to-end time against native decoding on shared A100 80 GB GPUs. Each setting ran twice on 40 individual requests and four batches of 16, including tokenization, prefill, decoding and detokenization.</p>
+      <p>In a separate preregistered comparison on 2,996 problems, the full-rank map passed the matched-depth test. The interval against native decoding extended to −1.14 accuracy points, so this comparison did not establish non-inferiority.</p>
+    </details>
+    <details><summary>When does a simpler threshold work?</summary>
+      <p>The recurrent Llama, TinyLlama and OLMo retrofits often exit after only a few passes. Relaxing the FlyingStart exit threshold gives similar accuracy at similar depth. On Llama, for example, LeapStep reaches 73.22% at 28.17 layers per token and relaxed FlyingStart reaches 73.63% at 28.27.</p>
+    </details>
+  </section>
+  <section id="video" class="wrap section">
+    <div class="kicker">04 &nbsp; / &nbsp; Video</div>
+    <div class="videoHeading"><h2>LeapStep in 102 seconds.</h2><a href="assets/leapstep.mp4" download>Download MP4 ↓</a></div>
+    <video controls playsinline preload="metadata" poster="assets/poster.jpg" width="1920" height="1080" aria-label="LeapStep explained">
+      <source src="assets/leapstep.mp4" type="video/mp4">
+      <track kind="captions" srclang="en" label="English" src="assets/leapstep.vtt" default>
+    </video>
+    <div class="chapters" role="group" aria-label="Video chapters">
+      <button data-time="0">0:00 &nbsp; Overview</button><button data-time="19.94">0:20 &nbsp; Geometry</button><button data-time="32.36">0:32 &nbsp; Feedback</button><button data-time="55.08">0:55 &nbsp; Calibration</button><button data-time="69.53">1:10 &nbsp; Decoding</button><button data-time="81.96">1:22 &nbsp; Results</button>
+    </div>
+  </section>
+</main>
+<footer class="wrap"><a class="brand" href="#top"><img src="assets/mark.svg" width="32" height="32" alt="">LeapStep</a><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>
