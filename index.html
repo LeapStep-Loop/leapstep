@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LeapStep: Learning to Reduce Recurrent Computation in Looped Transformers</title>
-<meta name="description" content="LeapStep learns pass-specific linear corrections from recurrent residuals. On Huginn it reduces decoding depth by 33.9% at comparable accuracy, with up to 1.95x end-to-end speedup.">
+<meta name="description" content="LeapStep learns pass-specific linear corrections from recurrent residuals. On Huginn it reaches accuracy comparable to running all 32 recurrent passes with 4.2x fewer layers per token and a 3.5x end-to-end speedup.">
 <meta property="og:title" content="LeapStep: Learning to Reduce Recurrent Computation in Looped Transformers">
 <meta property="og:image" content="https://leapstep-loop.github.io/leapstep/assets/teaser.png">
 <link rel="icon" href="assets/mark.svg">
@@ -26,6 +26,8 @@
 </header>
 
 <main>
+<p class="lead">On Huginn, LeapStep reaches accuracy comparable to running all 32 recurrent passes (56.01% vs. 56.38% on 5,078 math problems) with <b>4.2× fewer layers per token</b> and a <b>3.5× end-to-end speedup</b> for single requests. Against Huginn's adaptive early exit, it still uses 33.9% fewer layers.</p>
+
 <section class="anim" aria-label="Animated explanation of LeapStep">
   <div class="anim-row">
     <canvas id="traj" role="img" aria-label="Native passes zigzag toward the pass-32 state; LeapStep adds an orange correction after each residual and reaches the exit test in fewer passes."></canvas>
@@ -109,7 +111,24 @@
 <p>Decoding applies the maps at passes 2–14 and stops at the first pass with ‖r<sub><i>k</i></sub>‖ ≤ ε‖f<sub><i>k</i></sub>‖ or at pass 32. A full-rank correction costs 1.7% of one pass in multiply–accumulates; a rank-256 map costs 0.16%.</p>
 
 <h2>Results</h2>
-<p>Huginn-0125 with greedy decoding on 5,078 problems from GSM8K, SVAMP, MultiArith and ASDiv. Speedups are end-to-end against native decoding on shared A100 80 GB GPUs, including tokenization, prefill and detokenization.</p>
+<p>Huginn-0125 with greedy decoding on 5,078 problems from GSM8K, SVAMP, MultiArith and ASDiv. Speedups are end-to-end on shared A100 80 GB GPUs, including tokenization, prefill and detokenization.</p>
+
+<h3>Against full-depth decoding</h3>
+<p>Huginn can run all 32 recurrent passes for every token. LeapStep reaches comparable accuracy with less than a quarter of the layers.</p>
+<div class="table">
+<table class="narrow">
+  <thead><tr><th>Decoder</th><th>Layers/token ↓</th><th>Accuracy (%)</th><th>Batch 1</th><th>Batch 16</th></tr></thead>
+  <tbody>
+    <tr><td>All 32 passes</td><td>132.00</td><td>56.38</td><td>1.00×</td><td>1.00×</td></tr>
+    <tr><td>Adaptive exit (native)</td><td>47.49</td><td>55.83</td><td>2.34×</td><td>1.80×</td></tr>
+    <tr class="ours"><td>LeapStep</td><td>31.37</td><td>56.01</td><td>3.51×</td><td>3.17×</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="caption">End-to-end speedups relative to running all 32 passes, timed in one interleaved session (40 single requests; 4 batches of 16 in both orders). LeapStep minus all 32 passes: −0.37 accuracy points [−1.12, +0.41]. Excluding prefill, LeapStep decodes at 83.1 ms per token versus 357.7 ms (4.31×).</p>
+
+<h3>Against early-exit and solver baselines</h3>
+<p>Speedups below are relative to native decoding with adaptive exit.</p>
 <div class="table">
 <table>
   <thead>

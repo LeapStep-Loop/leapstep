@@ -331,7 +331,7 @@
   }
 
   function story(K, u, done) {
-    if (done) return `Both decoders use the same exit test. LeapStep reaches it after <b>${leap.exit}</b> passes, native decoding after <b>${LAST}</b>. On Huginn, the averages are 10.9 and 6.8 passes per token.`;
+    if (done) return `Both decoders use the same exit test. LeapStep reaches it after <b>${leap.exit}</b> passes, native decoding after <b>${LAST}</b>. On Huginn, the averages are 10.9 and 6.8 passes per token, against 32 when every pass runs.`;
     if (K === 1) return '<b>Pass 1.</b> The frozen block runs once. Its change to the hidden state is the residual <i>r</i><sub>1</sub>.';
     if (K === 2) return u < 0.48
       ? '<b>Pass 2.</b> A new residual <i>r</i><sub>2</sub>. A step-size rule could only stretch or shrink it.'
