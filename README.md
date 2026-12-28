@@ -27,7 +27,7 @@ python3 -m pip install rangehttpserver
 python3 -m RangeHTTPServer 8000 --bind 127.0.0.1
 ```
 
-Open [localhost:8000](http://localhost:8000). The page loads its figures, captions and video locally.
+Open [localhost:8000](http://localhost:8000). The page loads its figures, captions and video locally. The animation at the top (`anim.js`) runs a two-dimensional toy system, not model states; add `?t=<milliseconds>` to the URL to freeze it at one moment.
 
 ## Rebuild the explainer
 
