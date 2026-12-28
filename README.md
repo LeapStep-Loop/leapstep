@@ -16,7 +16,7 @@ LeapStep uses the change produced by each early pass to steer the next one. On H
 | Native | 47.49 | 1.00× | 1.00× | 55.83% |
 | LeapStep | 31.37 | 1.51× | 1.95× | 56.01% |
 
-The interactive page compares methods by task and compute budget. It also shows a separate experiment on 400 GSM8K development problems that tests what happens when two predictors are applied repeatedly.
+The project page has the abstract, the method and teaser figures from the paper, the full Huginn results table and the video.
 
 ## Preview the project page
 
@@ -27,11 +27,11 @@ python3 -m pip install rangehttpserver
 python3 -m RangeHTTPServer 8000 --bind 127.0.0.1
 ```
 
-Open [localhost:8000](http://localhost:8000). The page loads its scripts, fonts, diagrams, captions and video locally. The trajectory drawings are schematic.
+Open [localhost:8000](http://localhost:8000). The page loads its figures, captions and video locally.
 
 ## Rebuild the explainer
 
-The animation uses Canvas and the same trajectory drawing as the site. The English voice is synthesized locally with Kokoro (af_heart). The video includes no live model inference.
+The animation uses Canvas (`assets/trajectory.js`). The English voice is synthesized locally with Kokoro (af_heart). The video includes no live model inference.
 
 With Python 3.10, Chrome and FFmpeg installed, put [Kokoro's ONNX model and voices](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) in a working directory outside this repository as `kokoro-v1.0.onnx` and `voices-v1.0.bin`. Set `WORK` to that directory. Set `CHROME` if the browser is installed outside `/usr/bin/google-chrome`.
 
