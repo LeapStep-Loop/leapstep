@@ -72,12 +72,9 @@ table {
 }
 th, td { padding: 5px 8px; text-align: right; }
 th:first-child, td:first-child { text-align: left; }
-thead tr:nth-child(2) th:first-child { text-align: right; }
 thead tr:first-child th { border-top: 2px solid #222; }
 thead tr:last-child th { border-bottom: 1px solid #222; }
-th.span { text-align: center; border-bottom: 1px solid #999; }
 table.narrow { width: auto; min-width: 60%; }
-th[rowspan] { border-bottom: 1px solid #222; vertical-align: bottom; }
 tbody tr:last-child td { border-bottom: 2px solid #222; }
 tr.group td { font-style: italic; color: #555; padding-top: 12px; }
 tr.ours td { font-weight: 600; background: #f3f6fb; }

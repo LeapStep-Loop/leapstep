@@ -71,26 +71,6 @@
   <img src="assets/fig2.png" width="1282" height="720" alt="Figure 2: predicted against actual second update on Huginn. Scaling the current step gives R squared of −0.052; a learned matrix gives 0.636.">
   <figcaption><b>Figure 2. Predicting the second update on Huginn.</b> Dashed lines show perfect prediction and solid lines the linear fit.</figcaption>
 </figure>
-<div class="table">
-<table>
-  <thead>
-    <tr><th rowspan="2">Model</th><th colspan="2" class="span">Next update</th><th colspan="2" class="span">Last state</th><th colspan="2" class="span">Late passes</th></tr>
-    <tr><th>Matrix</th><th>Scalar</th><th>Matrix</th><th>Scalar</th><th>Matrix</th><th>Scalar</th></tr>
-  </thead>
-  <tbody>
-    <tr><td>Huginn, warm start</td><td>0.64</td><td>−0.04</td><td>0.43</td><td>0.05</td><td>0.29</td><td>0.02</td></tr>
-    <tr><td>Huginn, random start</td><td>0.70</td><td>−0.06</td><td>0.51</td><td>0.08</td><td>0.43</td><td>0.01</td></tr>
-    <tr><td>Recurrent Llama</td><td>0.44</td><td>0.02</td><td>0.42</td><td>0.03</td><td>0.27</td><td>0.30</td></tr>
-    <tr><td>Recurrent TinyLlama</td><td>0.36</td><td>−0.02</td><td>0.38</td><td>0.00</td><td>0.13</td><td>0.14</td></tr>
-    <tr><td>Recurrent OLMo</td><td>0.48</td><td>0.00</td><td>0.47</td><td>0.04</td><td>0.31</td><td>0.27</td></tr>
-    <tr><td>LoopUS-1.7B</td><td>0.83</td><td>&lt;−1</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
-    <tr><td>LoopUS-4B</td><td>0.66</td><td>&lt;−1</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
-    <tr><td>Ouro-1.4B</td><td>0.23</td><td>−0.01</td><td>0.25</td><td>−0.09</td><td>0.05</td><td>−0.07</td></tr>
-    <tr><td>Ouro-2.6B</td><td>0.25</td><td>−0.04</td><td>0.24</td><td>−0.21</td><td>0.04</td><td>−0.06</td></tr>
-  </tbody>
-</table>
-</div>
-<p class="caption"><b>Table 1.</b> Held-out R<sup>2</sup> when predicting from the first residual (next update, last state) and from later ones (passes 8–12; Ouro, 3–4). Matrix is the full linear map and Scalar the better scalar or diagonal fit. Dashes mark duplicate or unavailable targets.</p>
 <p>The gap comes from direction. At pass two on Huginn, <b>90% of the remaining squared displacement</b> to pass 32 lies perpendicular to the current update. A step size can only move along that update, so even the best one for each token removes just 10% of the squared error. A linear map removes 45%, including 36 percentage points from the perpendicular component.</p>
 
 <h2 id="rq2">2. The direction of prediction error affects early exit</h2>
@@ -131,7 +111,7 @@
   </tbody>
 </table>
 </div>
-<p class="caption"><b>Table 2.</b> Speedups relative to running all 32 passes, timed in one interleaved session. LeapStep minus all 32 passes: −0.37 accuracy points [−1.12, +0.41].</p>
+<p class="caption"><b>Table 1.</b> Speedups relative to running all 32 passes, timed in one interleaved session. LeapStep minus all 32 passes: −0.37 accuracy points [−1.12, +0.41].</p>
 
 <h3>Against early exit, step-size control and Broyden's method</h3>
 <p>Relative to early exit, LeapStep reduces mean depth from 47.49 to 31.37 layers per token while accuracy changes from 55.83% to 56.01%, with a 1.95× speedup at batch size 16. At roughly 32 layers per token, it leads TAPS by <b>2.84 accuracy points</b> [1.89, 3.78] and Broyden by <b>1.65</b> [0.79, 2.48].</p>
@@ -155,7 +135,7 @@
   </tbody>
 </table>
 </div>
-<p class="caption"><b>Table 3.</b> Huginn on 5,078 math problems. Layers saved and speedups are relative to early exit. TAPS and Broyden use FlyingStart. LeapStep uses a refitted warm start and full-rank maps with two refits.</p>
+<p class="caption"><b>Table 2.</b> Huginn on 5,078 math problems. Layers saved and speedups are relative to early exit. TAPS and Broyden use FlyingStart. LeapStep uses a refitted warm start and full-rank maps with two refits.</p>
 <figure class="mid">
   <img src="assets/fig5.png" width="1258" height="740" alt="Figure 5: test accuracy and agreement with full-depth decoding against layers per token for FlyingStart, TAPS and LeapStep on Huginn.">
   <figcaption><b>Figure 5. Decoding depth, accuracy and agreement.</b> (a) Free generation on 5,078 math problems. (b) Agreement with 32-pass decoding on the first 1,000 GSM8K test problems. Solid orange uses the refitted warm start and full-rank maps; dashed orange uses the original warm start and rank 256.</figcaption>
