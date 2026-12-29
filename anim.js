@@ -123,7 +123,7 @@
     }
     ctx.font = SANS; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     let lx = 16;
-    [[GRAY, 'native pass'], [BLUE, 'residual rₖ'], [ORANGE, 'correction Cₖrₖ']].forEach(([col, text]) => {
+    [[GRAY, 'uncorrected pass'], [BLUE, 'residual rₖ'], [ORANGE, 'correction Cₖrₖ']].forEach(([col, text]) => {
       ctx.strokeStyle = col; ctx.lineWidth = 2.4;
       ctx.beginPath(); ctx.moveTo(lx, 18); ctx.lineTo(lx + 18, 18); ctx.stroke();
       lx += 24;
@@ -231,7 +231,7 @@
     if (nativeExited) {
       dot(ctx, native.h[LAST], 8, 'rgba(0,0,0,0)', GRAY);
       ctx.fillStyle = '#5f6672';
-      ctx.fillText(`native exits after ${LAST} passes`, TW - 16, TH - 18);
+      ctx.fillText(`uncorrected: exits after ${LAST} passes`, TW - 16, TH - 18);
     }
     ctx.textAlign = 'left';
   }
@@ -302,7 +302,7 @@
     }
     if (done || (K === LAST && u > 0.6)) {
       ctx.fillStyle = '#5f6672';
-      ctx.fillText('native', cx(LAST) - 18, cy(native.ratio[LAST]) + 18);
+      ctx.fillText('uncorrected', cx(LAST) - 46, cy(native.ratio[LAST]) + 18);
     }
   }
 
@@ -331,14 +331,14 @@
   }
 
   function story(K, u, done) {
-    if (done) return `Both decoders use the same exit test. LeapStep reaches it after <b>${leap.exit}</b> passes, native decoding after <b>${LAST}</b>. On Huginn, the averages are 10.9 and 6.8 passes per token, against 32 when every pass runs.`;
+    if (done) return `Both decoders use the same exit test. LeapStep reaches it after <b>${leap.exit}</b> passes, the uncorrected model after <b>${LAST}</b>. On Huginn, the averages are 6.8 and 10.9 passes per token, against 32 when every pass runs.`;
     if (K === 1) return '<b>Pass 1.</b> The frozen block runs once. Its change to the hidden state is the residual <i>r</i><sub>1</sub>.';
     if (K === 2) return u < 0.48
       ? '<b>Pass 2.</b> A new residual <i>r</i><sub>2</sub>. A step-size rule could only stretch or shrink it.'
       : '<b>Pass 2.</b> LeapStep adds a learned correction <i>C</i><sub>2</sub><i>r</i><sub>2</sub>, which leaves the line of <i>r</i><sub>2</sub> and points toward later passes.';
     if (K < leap.exit) return `<b>Pass ${K}.</b> The next pass starts from the corrected state and supplies a fresh residual, which the next map corrects again.`;
     if (K === leap.exit) return `<b>Pass ${K}.</b> The exit test uses the uncorrected residual: ‖<i>r</i><sub>${K}</sub>‖ ≤ ε‖<i>f</i><sub>${K}</sub>‖. LeapStep stops here.`;
-    return `<b>Pass ${K}.</b> Native recurrence keeps oscillating toward <i>h</i><sub>32</sub> until its residual passes the same test.`;
+    return `<b>Pass ${K}.</b> The uncorrected model keeps oscillating toward <i>h</i><sub>32</sub> until its residual passes the same test.`;
   }
 
   // ---------- timeline ----------

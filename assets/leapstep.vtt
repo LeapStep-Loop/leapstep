@@ -1,112 +1,71 @@
 WEBVTT
 
-00:00:00.480 --> 00:00:05.155
+00:00:00.350 --> 00:00:02.974
+LeapStep lets looped Transformers stop
+earlier.
+
+00:00:03.174 --> 00:00:07.739
+On this real token from Huginn, it exits
+at pass 7 instead of 11.
+
+00:00:08.739 --> 00:00:13.006
 A looped Transformer runs the same block
-over and over to generate a token.
+again and again for every token.
 
-00:00:05.245 --> 00:00:07.446
-Can one pass tell us how to finish sooner?
+00:00:13.206 --> 00:00:18.369
+Huginn does this 32 times by default, and
+about eleven times with early exit.
 
-00:00:08.196 --> 00:00:12.061
-Each pass moves a hidden state. We call
-that change the residual.
+00:00:19.369 --> 00:00:22.803
+After one pass, changing the step size can
+only go straight.
 
-00:00:12.151 --> 00:00:14.723
-Across eight models, the first residual
+00:00:23.003 --> 00:00:24.625
+A linear map can also turn.
 
-00:00:14.723 --> 00:00:19.471
-predicts between 23 and 83 percent of the
-variation in the next update.
+00:00:24.825 --> 00:00:28.641
+It removes 45 percent of the squared error
+to the final state,
 
-00:00:20.221 --> 00:00:22.038
-But look where the trajectory bends.
+00:00:28.641 --> 00:00:30.734
+against 10 for the best step size.
 
-00:00:22.128 --> 00:00:24.969
-Making a step longer keeps it on the same
-line.
+00:00:31.734 --> 00:00:34.657
+But a closer guess is not always an
+earlier exit.
 
-00:00:25.059 --> 00:00:28.825
-On Huginn, 90 percent of the remaining
-squared displacement
+00:00:34.857 --> 00:00:37.329
+Both maps land closer to the final state,
 
-00:00:28.825 --> 00:00:31.889
-after pass two lies perpendicular to that
-line.
+00:00:37.329 --> 00:00:41.129
+yet one delays the exit, and the other
+stops two passes sooner.
 
-00:00:32.639 --> 00:00:34.519
-What if we learn to change direction?
+00:00:41.329 --> 00:00:44.209
+The direction of the error matters, not
+just its size.
 
-00:00:34.609 --> 00:00:36.587
-We tried two linear predictors.
+00:00:45.209 --> 00:00:49.179
+LeapStep learns its maps from the frozen
+model’s own trajectories,
 
-00:00:36.587 --> 00:00:40.159
-One reads the block output, and one reads
-the residual.
+00:00:49.179 --> 00:00:51.225
+without labels or backpropagation.
 
-00:00:40.249 --> 00:00:43.026
-Both get closer to the target in a single
-step.
+00:00:51.425 --> 00:00:54.119
+After each early pass, a map turns the
+latest
 
-00:00:43.776 --> 00:00:46.531
-Use them repeatedly, and the picture
-changes.
+00:00:54.119 --> 00:00:56.993
+change into a correction toward the final
+state.
 
-00:00:46.621 --> 00:00:48.906
-With the same warm start and exit rule,
+00:00:57.993 --> 00:01:00.322
+On five thousand math problems,
 
-00:00:48.906 --> 00:00:52.129
-the state predictor adds about seven
-layers per token.
+00:01:00.322 --> 00:01:06.334
+LeapStep uses 4.2 times fewer layers than
+all 32 passes, at comparable accuracy.
 
-00:00:52.219 --> 00:00:54.611
-The residual predictor saves about eight.
-
-00:00:55.361 --> 00:00:58.048
-LeapStep learns a matrix for each early
-pass
-
-00:00:58.048 --> 00:01:00.613
-from the frozen model’s own trajectories.
-
-00:01:00.703 --> 00:01:03.964
-We run the corrected decoder and update
-the maps twice,
-
-00:01:03.964 --> 00:01:06.039
-using each rollout’s own endpoint.
-
-00:01:06.129 --> 00:01:09.055
-This needs no answer labels or
-backpropagation.
-
-00:01:09.805 --> 00:01:13.670
-At decoding time, the matrix turns the
-residual into a correction.
-
-00:01:13.760 --> 00:01:17.817
-The next pass sees the corrected state and
-gives us a fresh residual.
-
-00:01:17.907 --> 00:01:21.494
-When the block stops moving the state, the
-correction vanishes too.
-
-00:01:22.244 --> 00:01:24.862
-On just over five thousand math problems,
-
-00:01:24.862 --> 00:01:29.778
-LeapStep with an updated warm start cuts
-Huginn’s decoding depth by a third.
-
-00:01:29.868 --> 00:01:32.495
-Accuracy stays close to 56 percent.
-
-00:01:32.585 --> 00:01:36.258
-At batch size sixteen, the model runs
-nearly twice as fast.
-
-00:01:37.008 --> 00:01:39.187
-The key is to steer, then measure again.
-
-00:01:39.277 --> 00:01:40.454
-That’s LeapStep.
+00:01:06.534 --> 00:01:09.499
+Single requests finish 3.5 times faster.

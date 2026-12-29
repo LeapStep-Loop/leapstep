@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LeapStep: Learning to Reduce Recurrent Computation in Looped Transformers</title>
-<meta name="description" content="LeapStep learns pass-specific linear corrections from recurrent residuals. On Huginn it reaches accuracy comparable to running all 32 recurrent passes with 4.2x fewer layers per token and a 3.5x end-to-end speedup.">
+<meta name="description" content="LeapStep learns linear corrections from a looped Transformer's own trajectories, without labels or backpropagation. On Huginn it uses 4.2x fewer layers per token than running all 32 passes and is up to 3.5x faster end to end, at comparable accuracy.">
 <meta property="og:title" content="LeapStep: Learning to Reduce Recurrent Computation in Looped Transformers">
 <meta property="og:image" content="https://leapstep-loop.github.io/leapstep/assets/teaser.png">
 <link rel="icon" href="assets/mark.svg">
@@ -15,7 +15,7 @@
 
 <header>
   <h1>LeapStep: Learning to Reduce Recurrent Computation in Looped Transformers</h1>
-  <p class="authors">Xuanqi Zhang<sup>1,2</sup>, Yushu Li<sup>1,2</sup>, Xiaoxiao Li<sup>1,2,*</sup></p>
+  <p class="authors">Xuanqi Zhang<sup>1,2</sup>, Yushu Li<sup>1,2</sup>, Jiaqi Liu<sup>1,2</sup>, Xiaoxiao Li<sup>1,2,*</sup></p>
   <p class="affil"><sup>1</sup>University of British Columbia &nbsp; <sup>2</sup>Vector Institute &nbsp; <sup>*</sup>Corresponding author</p>
   <p class="links">
     <span class="soon">Paper (coming soon)</span>
@@ -26,16 +26,20 @@
 </header>
 
 <main>
-<p class="lead">On Huginn, LeapStep reaches accuracy comparable to running all 32 recurrent passes (56.01% vs. 56.38% on 5,078 math problems) with <b>4.2× fewer layers per token</b> and a <b>3.5× end-to-end speedup</b> for single requests. Against Huginn's adaptive early exit, it still uses 33.9% fewer layers.</p>
+<section class="tldr">
+<p><b>TL;DR.</b> How much of a looped Transformer's computation can be predicted and avoided? We find that a single hidden-state update can anticipate how the trajectory will turn, yet more accurate predictions can sometimes make inference slower.</p>
+<p>Guided by these findings, we introduce LeapStep, which learns linear corrections from the model's own trajectories without labels or backpropagation.</p>
+<p>On Huginn, LeapStep uses <b>4.2× fewer layers per token</b> than running all 32 passes and is up to <b>3.5× faster end to end</b>, at comparable accuracy. Against early exit, it reduces decoding depth by <b>33.9%</b>.</p>
+</section>
 
 <section class="anim" aria-label="Animated explanation of LeapStep">
   <div class="anim-row">
-    <canvas id="traj" role="img" aria-label="Native passes zigzag toward the pass-32 state; LeapStep adds an orange correction after each residual and reaches the exit test in fewer passes."></canvas>
-    <canvas id="exitchart" role="img" aria-label="Exit-test ratio per pass on a log scale. The LeapStep curve falls below the threshold epsilon at pass 7, the native curve at pass 11."></canvas>
+    <canvas id="traj" role="img" aria-label="Uncorrected passes zigzag toward the pass-32 state; LeapStep adds an orange correction after each residual and reaches the exit test in fewer passes."></canvas>
+    <canvas id="exitchart" role="img" aria-label="Exit-test ratio per pass on a log scale. The LeapStep curve falls below the threshold epsilon at pass 7, the uncorrected curve at pass 11."></canvas>
   </div>
   <div class="anim-bottom">
     <div class="passes">
-      <div><span class="name">Native</span><span class="boxes" id="boxes-native"></span><span class="count" id="count-native"></span></div>
+      <div><span class="name">Uncorrected</span><span class="boxes" id="boxes-native"></span><span class="count" id="count-native"></span></div>
       <div><span class="name">LeapStep</span><span class="boxes" id="boxes-leap"></span><span class="count" id="count-leap"></span></div>
     </div>
     <div class="anim-controls">
@@ -48,23 +52,33 @@
 </section>
 
 <figure>
-  <img src="assets/teaser.png" width="1950" height="675" alt="Figure 1: LeapStep trajectory sketch, explained variance of a matrix versus the best per-token scalar, and decoding layers saved on Huginn and LoopUS.">
-  <figcaption><b>Figure 1. One recurrent update predicts where later passes will go.</b> (a) Rescaling the residual r<sub>k</sub> keeps the state on a line. LeapStep adds a learned correction C<sub>k</sub>r<sub>k</sub> that leaves this line, and the next pass supplies a fresh residual. Trajectories are schematic; bars show average passes per token on Huginn, and the 1.95× end-to-end speedup is measured at batch size 16. (b) On Huginn, a matrix explains 0.45 of the squared displacement from pass 2 to pass 32, and 0.36 comes from motion perpendicular to r<sub>2</sub>. The best scalar chosen separately for each token explains 0.10. (c) Decoding layers per token relative to native decoding on 5,078 math problems.</figcaption>
+  <img src="assets/teaser.png" width="2000" height="665" alt="Figure 1: one Huginn token exits at pass 7 with LeapStep and at pass 11 without it; a longer step along the current update misses the change in direction; layers per token fall by 34% on Huginn, 47% on LoopUS-1.7B and 48% on LoopUS-4B.">
+  <figcaption><b>Figure 1. LeapStep learns how far to move and in which direction.</b> (a) Both paths trace one held-out Huginn token in the same two-dimensional projection. LeapStep exits four passes earlier. (b) The vertical gap shows the error left after choosing the best step size for each token, when predicting the state at pass 32 from pass 2 on Huginn. (c) Reduction in layers per token across 5,078 math problems. The Huginn bar uses early exit as the baseline.</figcaption>
 </figure>
 
-<h2>Abstract</h2>
-<p>How much of a looped Transformer's computation can be predicted and avoided? We address this question through a mechanistic analysis of recurrent computation, combining linear probing, geometric decomposition, and hidden-state interventions. Across eight looped models, a linear map of the first hidden-state update (residual) explains 23–83% of the variance in the next update. We make two observations on Huginn, a 3.5B-parameter looped Transformer. (1) <b>Most of the predictable displacement lies outside the current update direction.</b> After pass two, the orthogonal component accounts for 90% of the remaining squared displacement and most of the prediction gain over an unmodified pass. (2) <b>Lower one-step prediction error does not guarantee fewer recurrent passes.</b> Although both state- and residual-based predictors reduce one-step error, repeated application delays exit for the former and accelerates it for the latter. Our analysis of affine recurrent dynamics shows how the direction of prediction errors influences residual contraction. Motivated by these findings, we introduce LeapStep, which learns pass-specific linear corrections from recurrent residuals. Since each correction alters subsequent inputs, we iteratively refit these maps on the trajectories they induce. All maps are fitted in closed form using the frozen model's own trajectories, without labels or backpropagation. Our evaluation spans eight benchmarks. Across four math benchmarks, LeapStep with a learned initial state reduces Huginn's decoding depth by 33.9% at comparable accuracy, yielding up to 1.95× end-to-end speedup.</p>
+<h2>Three questions</h2>
+<p>A looped Transformer refines each token by applying the same block again and again. Every pass depends on the one before it, and full quality typically takes many passes: 32 by default in Huginn, a 3.5B-parameter recurrent language model. Even with early exit, Huginn averages nearly eleven sequential passes through its four-layer block per generated token.</p>
+<p>We call the change made by one pass its <i>residual</i>, r<sub><i>k</i></sub> = f<sub><i>k</i></sub> − h<sub><i><i>k</i>−1</i></sub>, where h<sub><i><i>k</i>−1</i></sub> enters pass <i>k</i> and f<sub><i>k</i></sub> is the block output. Huginn exits once this change is small, ‖r<sub><i>k</i></sub>‖ ≤ ε‖f<sub><i>k</i></sub>‖. We ask three questions.</p>
+<ol class="rqs">
+  <li><a href="#rq1">Can a single update predict how the trajectory will turn?</a></li>
+  <li><a href="#rq2">How does the direction of prediction error affect how quickly the model exits?</a></li>
+  <li><a href="#rq3">How can we use the frozen model's own trajectories to learn corrections that accelerate decoding?</a></li>
+</ol>
 
-<h2>A single residual predicts future updates</h2>
-<p>Each pass <i>k</i> of the shared block produces an output f<sub><i>k</i></sub> = F(h<sub><i>k</i>−1</sub>) and a residual r<sub><i>k</i></sub> = f<sub><i>k</i></sub> − h<sub><i>k</i>−1</sub>. We fit one predictor per pass, shared across tokens, that maps r<sub><i>k</i></sub> to the displacement the next passes will add. Across eight recurrent checkpoints, a linear map of the first residual explains 23–83% of the variance in the next update. At the first pass, the better scalar or diagonal map explains almost none of it.</p>
+<h2 id="rq1">1. A single update can predict how the trajectory will turn</h2>
+<p>We fit a linear map from the residual of one pass to the displacement that later passes will add, shared across tokens. On held-out questions across eight looped models, a linear map of the first residual explains <b>23–83%</b> of the variance in the next update. On Huginn, rescaling the first residual does worse than predicting the calibration mean, while a matrix explains nearly two thirds of the variance.</p>
+<figure class="mid">
+  <img src="assets/fig2.png" width="1282" height="720" alt="Figure 2: predicted against actual second update on Huginn. Scaling the current step gives R squared of −0.052; a learned matrix gives 0.636.">
+  <figcaption><b>Figure 2. Predicting the second update on Huginn.</b> Dashed lines show perfect prediction and solid lines the linear fit.</figcaption>
+</figure>
 <div class="table">
 <table>
   <thead>
-    <tr><th rowspan="2">Model</th><th colspan="2" class="span">First pass, next update</th><th colspan="2" class="span">First pass, to end</th><th colspan="2" class="span">Late passes</th></tr>
+    <tr><th rowspan="2">Model</th><th colspan="2" class="span">Next update</th><th colspan="2" class="span">Last state</th><th colspan="2" class="span">Late passes</th></tr>
     <tr><th>Matrix</th><th>Scalar</th><th>Matrix</th><th>Scalar</th><th>Matrix</th><th>Scalar</th></tr>
   </thead>
   <tbody>
-    <tr><td>Huginn, learned start</td><td>0.64</td><td>−0.04</td><td>0.43</td><td>0.05</td><td>0.29</td><td>0.02</td></tr>
+    <tr><td>Huginn, warm start</td><td>0.64</td><td>−0.04</td><td>0.43</td><td>0.05</td><td>0.29</td><td>0.02</td></tr>
     <tr><td>Huginn, random start</td><td>0.70</td><td>−0.06</td><td>0.51</td><td>0.08</td><td>0.43</td><td>0.01</td></tr>
     <tr><td>Recurrent Llama</td><td>0.44</td><td>0.02</td><td>0.42</td><td>0.03</td><td>0.27</td><td>0.30</td></tr>
     <tr><td>Recurrent TinyLlama</td><td>0.36</td><td>−0.02</td><td>0.38</td><td>0.00</td><td>0.13</td><td>0.14</td></tr>
@@ -76,59 +90,51 @@
   </tbody>
 </table>
 </div>
-<p class="caption"><b>Table 1.</b> Held-out centered R<sup>2</sup> for a full matrix and the better scalar or diagonal map. Late predictions span passes 8–12 (Ouro, 3–4). For LoopUS, pass two is the endpoint.</p>
-<p>On Huginn, a matrix scores 0.68 for the next update and 0.46 for the displacement to h<sub>32</sub>. After pass two, 90% of the remaining squared displacement lies perpendicular to r<sub><i>k</i></sub>, and this component carries most of the matrix's gain (Figure 1b). A step-size rule can only move along r<sub><i>k</i></sub>, so it cannot reach this part.</p>
+<p class="caption"><b>Table 1.</b> Held-out R<sup>2</sup> when predicting from the first residual (next update, last state) and from later ones (passes 8–12; Ouro, 3–4). Matrix is the full linear map and Scalar the better scalar or diagonal fit. Dashes mark duplicate or unavailable targets.</p>
+<p>The gap comes from direction. At pass two on Huginn, <b>90% of the remaining squared displacement</b> to pass 32 lies perpendicular to the current update. A step size can only move along that update, so even the best one for each token removes just 10% of the squared error. A linear map removes 45%, including 36 percentage points from the perpendicular component.</p>
 
-<h2>Lower one-step error does not mean fewer passes</h2>
-<p>On Huginn we fit two linear maps of equal capacity to predict the same future displacement, one from the block output (state) and one from its residual. Both move the hidden state closer to h<sub>32</sub> after a single correction. Applied repeatedly with the same start and exit threshold, the state map adds 7.08 layers per token and the residual map saves 8.12. A residual correction vanishes at a fixed point; a state correction can still move it.</p>
-<div class="table">
-<table class="narrow">
-  <thead><tr><th>Correction</th><th>Distance to h<sub>32</sub> ↓</th><th>Layers/token ↓</th><th>Accuracy (%) ↑</th></tr></thead>
-  <tbody>
-    <tr><td>None</td><td>1.000</td><td>40.09</td><td>38.25</td></tr>
-    <tr><td>Linear, state</td><td>0.892</td><td>47.17</td><td>38.00</td></tr>
-    <tr><td>Residual MLP</td><td>0.896</td><td>35.59</td><td>37.25</td></tr>
-    <tr><td>History mixer</td><td>0.941</td><td>34.37</td><td>35.75</td></tr>
-    <tr class="ours"><td>LeapStep (residual)</td><td>0.854</td><td>31.97</td><td>38.75</td></tr>
-  </tbody>
-</table>
-</div>
-<p class="caption"><b>Table 2.</b> Each predictor is applied at passes 2–14 on Huginn. Distance is relative to a plain pass; layers and accuracy come from free generation on 400 GSM8K development problems.</p>
+<h2 id="rq2">2. The direction of prediction error affects early exit</h2>
+<p>Suppose we predict the final state, feed the prediction back into the block and let it run until early exit. We compare two linear maps of equal rank that predict the displacement to pass 32: <i>State</i> reads the block output f<sub><i>k</i></sub> and <i>Residual</i> reads the update r<sub><i>k</i></sub>. Both bring the hidden state closer to the target. Yet over FlyingStart, a learned warm start, State adds 7.08 layers per token and Residual saves 8.12, a gap of <b>15.20 layers per token</b>.</p>
 <figure>
-  <img src="assets/fig3.png" width="1987" height="704" alt="Figure 3: one-step error versus layers saved for several predictors, and layers saved as the correction schedule and number of refits vary.">
-  <figcaption><b>Figure 3. Matching next-token agreement on Huginn.</b> Depth is interpolated at 98.5% agreement with 32-pass decoding on 400 GSM8K development questions. (a) The secant and unrefined residual maps differ in one-step error by only 0.0136, yet the residual map saves 10.81 more layers per token. (b) Correcting passes two and four captures most of the savings; refitting on corrected trajectories saves more.</figcaption>
+  <img src="assets/fig3.png" width="2000" height="888" alt="Figure 3: one-step error and layers saved per token for each predictor, at a fixed exit threshold and at 98.5% next-token agreement. State and Secant corrections add layers; residual corrections save them.">
+  <figcaption><b>Figure 3. Similar prediction errors can lead to opposite changes in decoding depth on Huginn.</b> Dashed lines mark FlyingStart. One-step error is the fraction of the distance to the pass-32 state left after one correction. Positive savings mean earlier exit. (a) Fixed exit threshold with the original warm start. (b) Refitted warm start, matched on agreement with 32-pass decoding.</figcaption>
 </figure>
-<p>For an affine block F(h) = Jh + b and a correction C<sub><i>k</i></sub> = P<sub><i>m</i></sub> + E<sub><i>k</i></sub>, the next residual is r<sub><i>k</i>+1</sub> = [J<sup><i>m</i>+1</sup> − (I − J)E<sub><i>k</i></sub>] r<sub><i>k</i></sub>. The prediction error enters the next exit test through (I − J)E<sub><i>k</i></sub>r<sub><i>k</i></sub>, so errors of equal size can speed up or slow down convergence depending on their direction.</p>
+<p>A two-dimensional example shows why. Take a block F(h) = Jh + b with J = diag(0.9, −0.9), and two predictions that each miss the target by one unit, one along each axis. After one pass, the first error shrinks from 1 to 0.9, a change of 0.1. The second crosses to the other side, from 1 to −0.9, a change of 1.9. The errors have the same size, yet the second changes the next residual <b>19 times</b> as much.</p>
+<p>For any affine block, if the correction misses the displacement over the next <i>m</i> passes by e<sub><i>k</i></sub>, the next residual is</p>
+<p class="eq">r<sub><i>k+1</i></sub> = J<sup><i>m</i>+1</sup>r<sub><i>k</i></sub> − (I − J)e<sub><i>k</i></sub></p>
+<p>The first term is what an exact prediction would leave. Depending on its direction, the second can cancel part of it or reinforce it, so equally accurate predictions can fall on either side of the exit threshold.</p>
 
-<h2>Method</h2>
-<p>At each early pass, LeapStep adds a linear correction of the residual to the block output:</p>
-<p class="eq">h<sub><i>k</i></sub> = f<sub><i>k</i></sub> + C<sub><i>k</i></sub> r<sub><i>k</i></sub> = h<sub><i>k</i>−1</sub> + (I + C<sub><i>k</i></sub>) r<sub><i>k</i></sub></p>
-<p>On Huginn we generate continuations of GSM8K training questions with the frozen model and pair each r<sub><i>k</i></sub> with the remaining displacement h<sub>32</sub> − f<sub><i>k</i></sub>. Each C<sub><i>k</i></sub> is the closed-form ridge solution on these pairs. Because each correction changes the inputs to later passes, we then decode with the current maps, pool the new trajectories with the earlier ones and refit, for two rounds. The target is a finite-depth state, so calibration needs no fixed-point convergence, answer labels or backpropagation.</p>
+<h2 id="rq3">3. LeapStep learns corrections from the frozen model's own trajectories</h2>
+<p>At each early pass, LeapStep adds the predicted remaining displacement to the block output:</p>
+<p class="eq">h<sub><i>k</i></sub> = f<sub><i>k</i></sub> + C<sub><i>k</i></sub> r<sub><i>k</i></sub> = h<sub><i><i>k</i>−1</i></sub> + (I + C<sub><i>k</i></sub>) r<sub><i>k</i></sub></p>
 <figure>
-  <img src="assets/method.png" width="1875" height="683" alt="Figure 4: offline calibration records trajectories and fits one map per pass by ridge regression; decoding adds the correction and runs the block again until the exit test passes.">
-  <figcaption><b>Figure 4. How LeapStep learns and applies a correction on Huginn.</b> (a) Each residual r<sub>k</sub> is paired with the displacement from the plain output f<sub>k</sub> to the state at pass 32. (b) Ridge regression fits one map C<sub>k</sub> per pass, shared across tokens; each of two refinement rounds decodes with the current maps, pools the new trajectories and refits. (c) The corrected state h<sub>k</sub> enters the next pass, while the exit test uses the uncorrected residual. A correction need not reach h<sub>32</sub>, because the next pass supplies a fresh residual.</figcaption>
+  <img src="assets/method.png" width="2000" height="684" alt="Figure 4: offline calibration records trajectories and fits one map per pass by ridge regression, with two refits on corrected trajectories; decoding adds the correction and runs the block again until the exit test passes.">
+  <figcaption><b>Figure 4. How LeapStep learns and applies a correction.</b> (a) Record the residual (blue) and remaining displacement (orange). (b) Fit one matrix per pass and refit on corrected trajectories. (c) The next pass starts from the corrected state.</figcaption>
 </figure>
-<p>Decoding applies the maps at passes 2–14 and stops at the first pass with ‖r<sub><i>k</i></sub>‖ ≤ ε‖f<sub><i>k</i></sub>‖ or at pass 32. A full-rank correction costs 1.7% of one pass in multiply–accumulates; a rank-256 map costs 0.16%.</p>
+<ul>
+  <li><b>Fit.</b> We run the frozen model to pass 32 on calibration questions. Each sampled token gives a residual r<sub><i>k</i></sub> and a target h<sub>32</sub> − f<sub><i>k</i></sub>, and ridge regression gives C<sub><i>k</i></sub> in closed form. The model supplies its own targets, so no labels or backpropagation are needed.</li>
+  <li><b>Refit.</b> Each correction changes the inputs to later passes. We collect trajectories under the current corrections, pool them with the earlier ones and fit again, twice. On Huginn we also refit the warm start once.</li>
+  <li><b>Decode.</b> LeapStep applies one matrix–vector product per executed pass from 2 through 14. The exit test uses the residual before correction. Full-rank maps add 0.092 ms per pass at batch size one.</li>
+</ul>
 
-<h2>Results</h2>
-<p>Huginn-0125 with greedy decoding on 5,078 problems from GSM8K, SVAMP, MultiArith and ASDiv. Speedups are end-to-end on shared A100 80 GB GPUs, including tokenization, prefill and detokenization.</p>
+<h2 id="results">Results</h2>
+<p>Huginn with greedy decoding on 5,078 problems from GSM8K, SVAMP, MultiArith and ASDiv. Speedups are end to end on A100 GPUs, including prefill.</p>
 
-<h3>Against full-depth decoding</h3>
-<p>Huginn can run all 32 recurrent passes for every token. LeapStep reaches comparable accuracy with less than a quarter of the layers.</p>
+<h3>Against fixed 32-pass decoding</h3>
 <div class="table">
 <table class="narrow">
   <thead><tr><th>Decoder</th><th>Layers/token ↓</th><th>Accuracy (%)</th><th>Batch 1</th><th>Batch 16</th></tr></thead>
   <tbody>
     <tr><td>All 32 passes</td><td>132.00</td><td>56.38</td><td>1.00×</td><td>1.00×</td></tr>
-    <tr><td>Adaptive exit (native)</td><td>47.49</td><td>55.83</td><td>2.34×</td><td>1.80×</td></tr>
+    <tr><td>Early exit</td><td>47.49</td><td>55.83</td><td>2.34×</td><td>1.80×</td></tr>
     <tr class="ours"><td>LeapStep</td><td>31.37</td><td>56.01</td><td>3.51×</td><td>3.17×</td></tr>
   </tbody>
 </table>
 </div>
-<p class="caption">End-to-end speedups relative to running all 32 passes, timed in one interleaved session (40 single requests; 4 batches of 16 in both orders). LeapStep minus all 32 passes: −0.37 accuracy points [−1.12, +0.41]. Excluding prefill, LeapStep decodes at 83.1 ms per token versus 357.7 ms (4.31×).</p>
+<p class="caption"><b>Table 2.</b> Speedups relative to running all 32 passes, timed in one interleaved session. LeapStep minus all 32 passes: −0.37 accuracy points [−1.12, +0.41].</p>
 
-<h3>Against early-exit and solver baselines</h3>
-<p>Speedups below are relative to native decoding with adaptive exit.</p>
+<h3>Against early exit, step-size control and Broyden's method</h3>
+<p>Relative to early exit, LeapStep reduces mean depth from 47.49 to 31.37 layers per token while accuracy changes from 55.83% to 56.01%, with a 1.95× speedup at batch size 16. At roughly 32 layers per token, it leads TAPS by <b>2.84 accuracy points</b> [1.89, 3.78] and Broyden by <b>1.65</b> [0.79, 2.48].</p>
 <div class="table">
 <table>
   <thead>
@@ -136,12 +142,12 @@
   </thead>
   <tbody>
     <tr class="group"><td colspan="10">A. Standard threshold for baselines and a stricter threshold for LeapStep</td></tr>
-    <tr><td>Native</td><td>47.49</td><td>0.0%</td><td>1.00×</td><td>1.00×</td><td>35.48</td><td>54.30</td><td>80.00</td><td>62.25</td><td>55.83</td></tr>
+    <tr><td>Early exit</td><td>47.49</td><td>0.0%</td><td>1.00×</td><td>1.00×</td><td>35.48</td><td>54.30</td><td>80.00</td><td>62.25</td><td>55.83</td></tr>
     <tr><td>FlyingStart</td><td>40.48</td><td>14.8%</td><td>1.18×</td><td>1.40×</td><td>33.21</td><td>55.30</td><td>80.67</td><td>63.46</td><td>56.03</td></tr>
     <tr><td>+ TAPS (BB)</td><td>36.95</td><td>22.2%</td><td>1.22×</td><td>1.49×</td><td>35.56</td><td>54.80</td><td>80.00</td><td>63.22</td><td>56.36</td></tr>
     <tr><td>+ Broyden (m=8)</td><td>36.42</td><td>23.3%</td><td>1.24×</td><td>1.43×</td><td>34.72</td><td>53.90</td><td>79.17</td><td>63.92</td><td>56.16</td></tr>
     <tr class="ours"><td>LeapStep</td><td>33.55</td><td>29.4%</td><td>1.45×</td><td>1.82×</td><td>35.63</td><td>53.40</td><td>81.50</td><td>63.83</td><td>56.54</td></tr>
-    <tr class="group"><td colspan="10">B. Matched compute at approximately 32 layers per token</td></tr>
+    <tr class="group"><td colspan="10">B. Approximately 32 layers per token</td></tr>
     <tr><td>FlyingStart</td><td>32.23</td><td>32.1%</td><td>1.40×</td><td>1.68×</td><td>32.22</td><td>52.60</td><td>76.00</td><td>61.51</td><td>53.86</td></tr>
     <tr><td>+ TAPS (BB)</td><td>31.14</td><td>34.4%</td><td>1.37×</td><td>1.66×</td><td>30.78</td><td>52.00</td><td>76.33</td><td>60.95</td><td>53.17</td></tr>
     <tr><td>+ Broyden (m=8)</td><td>32.37</td><td>31.8%</td><td>1.40×</td><td>1.55×</td><td>32.98</td><td>53.40</td><td>77.17</td><td>61.51</td><td>54.35</td></tr>
@@ -149,19 +155,31 @@
   </tbody>
 </table>
 </div>
-<p class="caption"><b>Table 4.</b> Huginn on 5,078 math problems. TAPS and Broyden use FlyingStart. LeapStep uses a refitted start and full-rank maps.</p>
-<p>At matched depth, LeapStep leads TAPS by 2.84 accuracy points [1.89, 3.78] and Broyden by 1.65 [0.79, 2.48] in paired comparisons. Excluding prefill, it decodes at 85.9 ms per token versus 132.1 ms for native decoding (1.54×), and batch-16 throughput rises from 29.1 to 59.1 tokens/s. In a preregistered test on 2,996 unused GSM8K problems, LeapStep outperformed TAPS at matched depth by 3.36 points [1.99, 4.77].</p>
+<p class="caption"><b>Table 3.</b> Huginn on 5,078 math problems. Layers saved and speedups are relative to early exit. TAPS and Broyden use FlyingStart. LeapStep uses a refitted warm start and full-rank maps with two refits.</p>
+<figure class="mid">
+  <img src="assets/fig5.png" width="1258" height="740" alt="Figure 5: test accuracy and agreement with full-depth decoding against layers per token for FlyingStart, TAPS and LeapStep on Huginn.">
+  <figcaption><b>Figure 5. Decoding depth, accuracy and agreement.</b> (a) Free generation on 5,078 math problems. (b) Agreement with 32-pass decoding on the first 1,000 GSM8K test problems. Solid orange uses the refitted warm start and full-rank maps; dashed orange uses the original warm start and rank 256.</figcaption>
+</figure>
+<p>A separate preregistered study on 2,996 unused GSM8K questions, with the original warm start, confirmed the advantage over TAPS at matched depth (+3.36 points [1.99, 4.77]). It did not establish non-inferiority to early exit within a one-point margin.</p>
+
+<h3>Which design choices matter</h3>
+<ul>
+  <li><b>Predicting the turn.</b> At matched agreement with 32-pass decoding, the perpendicular component alone saves 3.70 layers per token over FlyingStart, more than twice the 1.80 saved by the parallel component.</li>
+  <li><b>Revising the prediction.</b> After a single prediction, continuing until early exit is more accurate than reading out immediately or after one or two more passes.</li>
+  <li><b>Choosing the target.</b> Fitting the remaining displacement gives higher accuracy with fewer layers than supervised fine-tuning on correct answers, for both a linear map and an MLP.</li>
+  <li><b>Refitting.</b> Two refits on corrected trajectories raise the savings from 5.28 to 6.75 layers per token.</li>
+</ul>
 <figure class="half">
-  <img src="assets/fig5.png" width="1129" height="625" alt="Figure 5: accuracy and agreement with full-depth decoding versus layers per token for start only, TAPS and LeapStep on Huginn.">
-  <figcaption><b>Figure 5. Depth, accuracy and fidelity on Huginn.</b> (a) Free generation on 5,078 math problems. (b) Agreement with 32-pass decoding on the first 1,000 GSM8K test problems. Solid orange uses the updated start and full-rank maps; dashed orange uses the original start and rank 256.</figcaption>
+  <img src="assets/fig6.png" width="1185" height="620" alt="Figure 6: layers saved per token rise from 2.82 when correcting pass 2 only to 5.28 for passes 2 to 14, 6.23 with one refit and 6.75 with two refits.">
+  <figcaption><b>Figure 6. How much does refitting save?</b> Layers saved per token over FlyingStart at 98.5% next-token agreement with 32-pass decoding on Huginn. Blue bars vary the corrected passes without refitting; green bars refit passes 2–14 on corrected trajectories.</figcaption>
 </figure>
 
-<h2>Other looped models</h2>
+<h3>Other tasks and models</h3>
 <ul>
-  <li><b>LoopUS.</b> One correction replaces the second loop: 47.2% fewer layers on LoopUS-1.7B (−0.12 accuracy points) and 48% on LoopUS-4B (−0.61). End-to-end speedups are 1.64× / 1.69× (1.7B) and 1.68× / 1.79× (4B) at batch 1 / 16.</li>
-  <li><b>Recurrent Llama, TinyLlama and OLMo.</b> After a learned start these models exit within about four passes. LeapStep still saves layers at equal agreement, but relaxing FlyingStart's exit threshold gives similar accuracy at comparable cost.</li>
-  <li><b>Ouro.</b> Correcting the third pass toward the fourth raises accuracy by 8.8 points on Ouro-1.4B and lowers it by 4.8 on Ouro-2.6B, where three plain passes already outperform four.</li>
-  <li><b>Beyond math.</b> Across five evaluation suites spanning eight benchmarks, mean decoding depth falls from 48.4 layers (native) to 40.1 (FlyingStart) and 36.9 (LeapStep), with comparable aggregate scores.</li>
+  <li><b>LoopUS.</b> A single correction replaces the second pass. LeapStep saves 47.2% of layers on LoopUS-1.7B and 47.8% on LoopUS-4B, with 1.69× and 1.79× end-to-end speedups at batch size 16. Accuracy drops by 0.12 and 0.61 points; only the 1.7B model meets the prespecified one-point criterion.</li>
+  <li><b>Beyond math.</b> With maps fitted on GSM8K, mean depth on five suites (Math, BBH, IFEval, HumanEval and MBPP) falls from 40.11 layers per token with FlyingStart to 36.92, with a 0.55-point drop in mean score. Savings range from 1.09 layers on HumanEval to 7.99 on Math.</li>
+  <li><b>Recurrent Llama, TinyLlama and OLMo.</b> LeapStep uses 2.7 to 3.8 fewer layers per token than FlyingStart at the same exit threshold, with accuracy within 0.25 points. Starting corrections at pass one saves another 1.3 to 2.0 layers.</li>
+  <li><b>Ouro.</b> Correcting pass three toward pass four raises accuracy by 8.8 points on Ouro-1.4B and lowers it by 4.8 on Ouro-2.6B, where three uncorrected passes already outperform four.</li>
 </ul>
 
 <h2 id="video">Video</h2>
@@ -169,12 +187,12 @@
   <source src="assets/leapstep.mp4" type="video/mp4">
   <track kind="captions" srclang="en" label="English" src="assets/leapstep.vtt">
 </video>
-<p class="small">A 102-second overview with synthesized narration. <a href="assets/leapstep.mp4" download>Download MP4</a>.</p>
+<p class="small">A 71-second overview with synthesized narration. <a href="assets/leapstep.mp4" download>Download MP4</a>.</p>
 
 <h2 id="bibtex">BibTeX</h2>
 <pre>@misc{zhang2026leapstep,
   title  = {LeapStep: Learning to Reduce Recurrent Computation in Looped Transformers},
-  author = {Zhang, Xuanqi and Li, Yushu and Li, Xiaoxiao},
+  author = {Zhang, Xuanqi and Li, Yushu and Liu, Jiaqi and Li, Xiaoxiao},
   year   = {2026}
 }</pre>
 </main>
