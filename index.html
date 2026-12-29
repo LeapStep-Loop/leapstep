@@ -27,9 +27,10 @@
 
 <main>
 <section class="tldr">
-<p><b>TL;DR.</b> How much of a looped Transformer's computation can be predicted and avoided? We find that a single hidden-state update can anticipate how the trajectory will turn, yet more accurate predictions can sometimes make inference slower.</p>
-<p>Guided by these findings, we introduce LeapStep, which learns linear corrections from the model's own trajectories without labels or backpropagation.</p>
-<p>On Huginn, LeapStep uses <b>4.2× fewer layers per token</b> than running all 32 passes and is up to <b>3.5× faster end to end</b>, at comparable accuracy. Against early exit, it reduces decoding depth by <b>33.9%</b>.</p>
+<p><b>TL;DR.</b> Can we use our understanding of a model’s internal computation to run it more efficiently?</p>
+<p>We study how hidden states evolve across successive passes of looped Transformers. We find that a single residual update already tells us a surprising amount about how the trajectory will turn. We also find that predicting a future hidden state more accurately can sometimes make inference slower. The direction of the prediction error matters.</p>
+<p>These observations led us to LeapStep, which learns linear corrections from the frozen model’s own trajectories, without answer labels or backpropagation.</p>
+<p>On Huginn, LeapStep achieves up to <b>3.5× end-to-end speedup</b> over 32-pass decoding and reduces decoding depth by <b>33.9%</b> over early exit, at comparable accuracy.</p>
 </section>
 
 <section class="anim" aria-label="Animated explanation of LeapStep">
