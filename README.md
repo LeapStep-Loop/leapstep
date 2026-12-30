@@ -5,7 +5,7 @@
 Xuanqi Zhang · Yushu Li · Jiaqi Liu · Xiaoxiao Li<br>
 University of British Columbia · Vector Institute
 
-[Project page](https://leapstep-loop.github.io/leapstep/) · [Watch the 71-second video](https://github.com/LeapStep-Loop/leapstep/raw/refs/heads/main/assets/leapstep.mp4) · [English captions](assets/leapstep.vtt)
+[Paper](https://arxiv.org/abs/2612.45988) · [Project page](https://leapstep-loop.github.io/leapstep/) · [Watch the 71-second video](https://github.com/LeapStep-Loop/leapstep/raw/refs/heads/main/assets/leapstep.mp4) · [English captions](assets/leapstep.vtt)
 
 [![LeapStep video cover showing native and corrected trajectories](assets/poster.jpg)](https://leapstep-loop.github.io/leapstep/#video)
 
